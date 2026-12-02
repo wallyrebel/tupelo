@@ -5,8 +5,8 @@ feeds:
   - name: "Tupelo verified public records"
     url: "https://raw.githubusercontent.com/wallyrebel/MississippiNewsGroup/main/data/public-records/tupelo.xml"
     default_category: "Tupelo News"
-    default_tags: ["Tupelo schools"]
-    max_per_run: 1
+    default_tags: ["Tupelo"]
+    max_per_run: 3
   - name: "National Weather Service Tupelo holiday travel forecast"
     url: "https://api.weather.gov/gridpoints/MEG/93,29/forecast"
     default_category: "Tupelo News"
