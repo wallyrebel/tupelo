@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import re
+from calendar import timegm
 from datetime import datetime
-from time import mktime, struct_time
+from time import struct_time
 from typing import Any, Optional
 
 import pendulum
@@ -35,7 +37,8 @@ def parse_entry_date(entry: dict[str, Any]) -> Optional[datetime]:
         if field in entry and entry[field]:
             try:
                 time_struct: struct_time = entry[field]
-                timestamp = mktime(time_struct)
+                # Feedparser normalizes parsed dates to UTC, even on a Central-time desktop.
+                timestamp = timegm(time_struct)
                 return datetime.fromtimestamp(timestamp, tz=pendulum.UTC)
             except (TypeError, ValueError, OverflowError):
                 continue
@@ -50,6 +53,27 @@ def parse_entry_date(entry: dict[str, Any]) -> Optional[datetime]:
                 continue
 
     return None
+
+
+def expired_invitation(text: str, published: datetime, now: datetime) -> bool:
+    """Identify yesterday's explicitly dated, same-day invitations in Chicago time."""
+    day = pendulum.instance(published).in_timezone("America/Chicago")
+    if day.date() >= pendulum.instance(now).in_timezone("America/Chicago").date():
+        return False
+    if not re.search(r"\b(?:join us|join our|stop by|come see us|don't miss|don’t miss)\b", text, re.I):
+        return False
+    if not re.search(r"\btoday\b", text, re.I) or re.search(
+        r"\b(?:tomorrow|through|until|next|rescheduled|canceled|cancelled|postponed)\b", text, re.I
+    ):
+        return False
+    # Limit this hold to one explicit date and a clock time on that invitation.
+    dates = re.findall(r"\b(January|February|March|April|May|June|July|August|September|October|November|December)"
+                       r"\s+(\d{1,2})\b", text, re.I)
+    if len(dates) != 1 or dates[0][0].lower() != day.strftime("%B").lower() or int(dates[0][1]) != day.day:
+        return False
+    if re.search(r"\b\d{1,2}\s*[-–—]\s*\d{1,2}\b(?!:|\s*[ap]\.?m)", text, re.I):
+        return False
+    return bool(re.search(r"\b\d{1,2}(?::\d{2})?\s*[ap]\.?m\b", text, re.I))
 
 
 def is_within_window(

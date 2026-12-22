@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -25,6 +26,7 @@ from rss_to_wp.feeds import (
     parse_feed,
     pick_entries,
 )
+from rss_to_wp.feeds.filter import expired_invitation, parse_entry_date
 from rss_to_wp.feeds.golf import FEED as GOLF_FEED, unsupported_tie_method
 from rss_to_wp.images import download_image, find_fallback_image, find_rss_image
 from rss_to_wp.rewriter import OpenAIRewriter
@@ -302,6 +304,13 @@ def process_feed(
                 )
                 skipped += 1
                 continue
+
+            if feed_config.url.startswith("https://fetchrss.com/"):
+                posted = parse_entry_date(entry)
+                if posted and expired_invitation(get_entry_content(entry), posted, datetime.now(timezone.utc)):
+                    logger.info("skipping_elapsed_invitation", link=get_entry_link(entry))
+                    skipped += 1
+                    continue
 
             # Process entry
             attempts += 1
