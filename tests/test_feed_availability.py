@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from unittest.mock import Mock
 from types import SimpleNamespace
 
@@ -5,8 +7,28 @@ import pytest
 import requests
 
 from rss_to_wp import cli
-from rss_to_wp.config import FeedConfig
+from rss_to_wp.config import FeedConfig, load_feeds_config
 from rss_to_wp.feeds import parser
+from rss_to_wp.rewriter.openai_client import OpenAIRewriter
+
+
+def test_verified_records_preserve_headline_scope_and_honor_holds(monkeypatch):
+    feeds = load_feeds_config(Path(__file__).parents[1] / "feeds.yaml").feeds
+    records, = [f for f in feeds if f.name == "Tupelo verified public records"]
+    editor = OpenAIRewriter(api_key="offline-test")
+    monkeypatch.setattr(editor, "_rate_limit", lambda: None)
+    reply = Mock()
+    message = Mock()
+    reply.choices = [SimpleNamespace(message=message)]
+    monkeypatch.setattr("rss_to_wp.rewriter.openai_client.create_model_completion",
+                        Mock(return_value=reply))
+    headline = "Tupelo and Horn Lake girls take 3-0 district records into Tuesday's game"
+    body = "Tupelo is 8-6 overall. Horn Lake is 12-3. Both teams are 3-0 in district games."
+    message.content = json.dumps({"headline": "Undefeated girls teams meet", "body": body})
+    story = editor.rewrite(body, headline, use_original_title=records.use_original_title)
+    assert story["headline"] == headline and story["body"] == body
+    message.content = json.dumps({"hold": True})
+    assert editor.rewrite(body, headline, use_original_title=records.use_original_title) == "skipped"
 
 
 @pytest.mark.parametrize("body,errors", [

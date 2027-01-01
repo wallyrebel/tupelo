@@ -4,6 +4,7 @@
 feeds:
   - name: "Tupelo verified public records"
     url: "https://raw.githubusercontent.com/wallyrebel/MississippiNewsGroup/main/data/public-records/tupelo.xml"
+    use_original_title: true
     default_category: "Tupelo News"
     default_tags: ["Tupelo"]
     max_per_run: 3
